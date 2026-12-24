@@ -813,6 +813,14 @@ fn existing_hashes(s: &Session) -> HashMap<String, PhotoId> {
     index
 }
 
+/// The content hash of a photo imported although another one has the same bytes ([`ImportOptions::import_duplicates`]):
+/// marked `:dup<id>` like a Duplicate's, so the two photos' previews and sidecars are never taken for each other's.
+fn own_content_hash(id: PhotoId, hash: Option<String>, earlier: Option<PhotoId>, existing: Option<&HashMap<String, PhotoId>>) -> Option<String> {
+    let hash = hash?;
+    let taken = earlier.is_some() || existing.is_some_and(|index| index.contains_key(&hash));
+    Some(if taken { format!("{hash}:dup{}", id.0) } else { hash })
+}
+
 /// Whether the metadata presets an import with `opts` applies (the import defaults', then its own) give a country
 /// code to every photo it adds.
 pub(super) fn presets_give_country_code(s: &Session, opts: &ImportOptions) -> bool {
@@ -1040,6 +1048,11 @@ pub fn commit_batch(
                 let backed_up = note_backup(&mut report, &path, &stored, backup);
                 placed.extend(pl.map(|p| (p, backed_up)));
                 let id = s.catalog.alloc_photo_id();
+                // (whose content it was before this file, for one imported as a duplicate)
+                let first_owner = info.content_hash.as_ref().and_then(|h| batch.owners.get(h)).copied();
+                if opts.import_duplicates {
+                    existing_by_hash.get_or_insert_with(|| existing_hashes(s));
+                }
                 for h in info.content_hash.iter().chain(&input_hash) {
                     batch.owners.insert(h.clone(), id);
                 }
@@ -1055,7 +1068,7 @@ pub fn commit_batch(
                 p.file_size = info.file_size;
                 p.as_shot_wb = info.as_shot_wb;
                 p.dng_origin = input_hash.zip(info.content_hash.clone()).map(Box::new);
-                p.content_hash = info.content_hash;
+                p.content_hash = if opts.import_duplicates { own_content_hash(id, info.content_hash, first_owner, existing_by_hash.as_ref()) } else { info.content_hash };
                 p.embedded_lens = info.embedded_lens.map(Box::new);
                 p.proraw_local_tone = info.proraw_local_tone;
                 p.set_preview_only(info.preview_only.clone());

@@ -1341,7 +1341,7 @@ impl ImportJob {
         let asked: Vec<&str> = todo.iter().zip(&probed).filter(|(_, p)| p.is_ok()).map(|(f, _)| f.as_str()).collect();
         // (a file whose content the library has is skipped below as a duplicate: it asks the disk
         // nothing, unless the import makes a record of it from its file and sidecar, #2589)
-        let skipped = !opts.local && !opts.read_duplicates;
+        let skipped = !opts.local && !opts.read_duplicates && !opts.import_duplicates;
         let known: std::collections::HashSet<&str> = todo
             .iter()
             .zip(&probed)
@@ -1395,7 +1395,12 @@ impl ImportJob {
             });
             let mut duplicate_of = info.content_hash.as_ref().filter(|_| !opts.local).and_then(|h| match own_deleted {
                 Some(id) => Some((h.clone(), Some(id))),
-                None => self.by_hash.get(h).map(|existing| (h.clone(), *existing)),
+                // (asked to import duplicates: only a photo in Recently Deleted still stands for the file)
+                None => self
+                    .by_hash
+                    .get(h)
+                    .filter(|existing| !opts.import_duplicates || existing.is_some_and(|id| self.restore_sources.contains_key(&id)))
+                    .map(|existing| (h.clone(), *existing)),
             });
             // Only a transfer can regenerate a missing DNG. A Local promotion or in-place Add
             // keeps the duplicate match so Restore must verify the old DNG or report a failure.
@@ -1766,7 +1771,7 @@ impl ImportJob {
 
 /// Identity of a candidate preview at the bounded requested edge, without constructing a job.
 pub fn candidate_thumb_key(c: &ImportCandidate, edge: usize) -> u64 {
-    lightcraft_preview::Hasher128::new().str(&c.path).u64(c.file_size).u64(edge.clamp(64, 1024) as u64).finish().0 as u64
+    lightcraft_preview::Hasher128::new().str(&c.path).u64(c.file_size).u64(edge.clamp(64, 4096) as u64).finish().0 as u64
 }
 
 impl Session {
@@ -1786,7 +1791,7 @@ impl Session {
             p.preview_only = info.preview_only.clone();
         }
         p.develop = std::sync::Arc::new(p.import_defaults());
-        let edge = edge.clamp(64, 1024);
+        let edge = edge.clamp(64, 4096);
         let level = crate::media::SourceLevel::for_size(edge);
         let source = self.media.origin_ref(&p.source, level.max_edge());
         let key = candidate_thumb_key(c, edge);

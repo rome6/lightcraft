@@ -82,6 +82,10 @@ pub struct ImportOptions {
     /// import makes a record of its own from it ([`Duplicate::file`], #2589). Any other import
     /// skips it without looking up its sidecar (a round trip per name on a network share, #2954).
     pub read_duplicates: bool,
+    /// Import a file even when the library, or an earlier file of this import, has the same content:
+    /// it becomes a photo of its own. A file already in the library at the same path is still skipped,
+    /// and one whose photo is in Recently Deleted still follows `on_deleted`.
+    pub import_duplicates: bool,
     /// A batch-edit recipe: develop control id / value pairs (e.g. `light.exposure` → 0.5),
     /// applied to every imported photo *after* its XMP sidecar, camera default and import preset,
     /// as one more History step (`Import adjustments`). Only the named controls change; the recipe
