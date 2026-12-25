@@ -92,6 +92,10 @@ pub use listed_folders::ListedFolders;
 mod tests_listed_folders;
 
 #[cfg(test)]
+#[path = "import/tests_duplicates.rs"]
+mod tests_duplicates;
+
+#[cfg(test)]
 #[path = "import/tests_known.rs"]
 mod tests_known;
 

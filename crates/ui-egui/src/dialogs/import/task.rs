@@ -60,6 +60,10 @@ pub struct ImportTask {
     /// The user chose another photo or view while the import ran.
     moved_on: bool,
     run: Option<ImportRun>,
+    /// What the review asked for once the photos are in: previews, ejecting the card.
+    after: super::workspace::after::After,
+    /// The photos this import added, for the previews.
+    added: Vec<u64>,
     cleanup: lightcraft_engine::import::ImportCleanup,
     cleanup_started: bool,
     cleanup_warning: bool,
@@ -353,6 +357,9 @@ pub fn start(app: &mut LightcraftApp, d: &ImportDialog) -> Result<Value, String>
     if !d.recipe.is_empty() {
         params["recipe"] = recipe_items(&d.recipe);
     }
+    if d.import_duplicates {
+        params["importDuplicates"] = json!(true);
+    }
     if !d.on_deleted.is_empty() {
         params["onDeleted"] = json!(d.on_deleted);
     }
@@ -366,7 +373,11 @@ pub fn start(app: &mut LightcraftApp, d: &ImportDialog) -> Result<Value, String>
         params["metadataPreset"] = json!(d.metadata_preset);
     }
     if d.copy {
-        if !d.destination.trim().is_empty() {
+        if !d.subfolder.trim().is_empty()
+            && let Some(root) = d.destination_root(app)
+        {
+            params["destination"] = json!(root);
+        } else if !d.destination.trim().is_empty() {
             params["destination"] = json!(d.destination.trim());
         }
         if let Some(o) = d.organize_param()? {
@@ -377,7 +388,7 @@ pub fn start(app: &mut LightcraftApp, d: &ImportDialog) -> Result<Value, String>
         }
         if !d.rename.trim().is_empty() {
             params["rename"] = json!(d.rename.trim());
-            params["renameStart"] = json!(1);
+            params["renameStart"] = json!(d.rename_start.max(1));
         }
         if d.needs_event(app) {
             if d.event.trim().is_empty() {
@@ -405,6 +416,10 @@ pub fn start(app: &mut LightcraftApp, d: &ImportDialog) -> Result<Value, String>
     let total = queue.len();
     let mut task = ImportTask::new(queue, params, undo0, false);
     task.listed = app.review_listed.take();
+    task.after = super::workspace::after::After::of(d);
+    if d.full {
+        super::workspace::settings::remember(app, d);
+    }
     app.import = Some(task);
     app.renderer.forget_imports();
     Ok(json!({"importing": total}))
@@ -541,6 +556,9 @@ fn commit_batch(app: &mut LightcraftApp, task: &mut ImportTask, prepared: lightc
             }
             let len = |k: &str| v[k].as_array().map_or(0, Vec::len);
             task.imported += len("imported");
+            if task.after.wants_ids() {
+                task.added.extend(v["imported"].as_array().into_iter().flatten().filter_map(Value::as_u64));
+            }
             task.restored += len("restored");
             task.duplicates += len("duplicates");
             task.existing.extend(v["duplicates"].as_array().into_iter().flatten().filter_map(|d| d["existing"].as_u64()));
@@ -783,6 +801,8 @@ fn finish(app: &mut LightcraftApp, ctx: &egui::Context, task: ImportTask) {
         quiet_finish(app, ctx, &task);
         return;
     }
+    let clean = !task.cancelled && task.failed == 0 && task.kept == 0 && task.no_backup == 0 && !task.cleanup_warning;
+    super::workspace::after::run(app, ctx, &task.after, &task.added, clean);
     if let Some(f) = task.first.filter(|_| !task.moved_on) {
         // a view the new photos aren't in (an album, Picks, a Local folder) would leave the active
         // photo off screen: show All Photos, as Lightroom shows the import's own collection (#1446)

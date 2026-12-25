@@ -485,6 +485,19 @@ pub struct UiState {
     pub thumb_size: f32,
     /// Import review thumbnail size in points, independent of the library grid.
     pub import_thumb_size: f32,
+    /// Importing opens the full-window screen (its sources, a large preview, every option at once); off, the compact
+    /// review.
+    pub import_full: bool,
+    /// The full-window import screen moves on to the next photo once one is checked or unchecked from the keyboard.
+    pub import_advance: bool,
+    /// The options of the last import made from the full-window screen: the next one starts with them.
+    pub import_last: Option<crate::import::ImportSettings>,
+    /// Import options saved under a name.
+    pub import_presets: std::collections::BTreeMap<String, crate::import::ImportSettings>,
+    /// The folders imported from lately, the last one first.
+    pub import_recent: Vec<String>,
+    /// The option sections folded in the full-window import screen, by id.
+    pub import_folded: Vec<String>,
     /// Open Edit sections by id.
     pub open_sections: Vec<String>,
     /// Open flyouts (curve, mixer, grading…).
@@ -1131,6 +1144,13 @@ impl Default for UiState {
             before_after: BeforeAfter::Off,
             thumb_size: 220.0,
             import_thumb_size: crate::import::THUMB_SIZE_DEFAULT,
+            // (this crate's own tests drive the compact review unless they turn this on)
+            import_full: !cfg!(test),
+            import_advance: true,
+            import_last: None,
+            import_presets: Default::default(),
+            import_recent: Vec::new(),
+            import_folded: Vec::new(),
             open_sections: vec!["light".into()],
             open_flyouts: vec![],
             single_panel: false,

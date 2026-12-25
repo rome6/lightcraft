@@ -494,6 +494,10 @@ fn ready_duplicate(
         Source::File { path } => same_import_file(path, &ready.stored),
         _ => false,
     });
+    // Asked to import duplicates: only the photo's own file, or one in Recently Deleted, stands for this one.
+    if opts.import_duplicates && !same_path && !photo.is_some_and(|p| p.deleted) {
+        return PreparedItem::Ready(Box::new(ready));
+    }
     let restoring = opts.on_deleted == OnDeleted::Restore && photo.is_some_and(|p| p.deleted);
     let relocate = !pending && restoring && photo.is_some_and(|p| trashed_file_differs(p, ready.info.content_hash.as_deref(), checks.get(&id)));
     if relocate && same_path {
@@ -1068,7 +1072,11 @@ pub fn commit_batch(
                 p.file_size = info.file_size;
                 p.as_shot_wb = info.as_shot_wb;
                 p.dng_origin = input_hash.zip(info.content_hash.clone()).map(Box::new);
-                p.content_hash = if opts.import_duplicates { own_content_hash(id, info.content_hash, first_owner, existing_by_hash.as_ref()) } else { info.content_hash };
+                p.content_hash = if opts.import_duplicates {
+                    own_content_hash(id, info.content_hash, first_owner, existing_by_hash.as_ref())
+                } else {
+                    info.content_hash
+                };
                 p.embedded_lens = info.embedded_lens.map(Box::new);
                 p.proraw_local_tone = info.proraw_local_tone;
                 p.set_preview_only(info.preview_only.clone());

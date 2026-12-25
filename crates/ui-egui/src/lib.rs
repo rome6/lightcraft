@@ -199,6 +199,8 @@ pub struct LightcraftApp {
     pub(crate) updates_rt: updates_ui::Runtime,
     /// Per-arrival delays after repeated failures to place a watched copy.
     auto_import_retries: import::AutoRetries,
+    /// The card being ejected after an import, until it is known how that went.
+    ejecting: Option<import::Ejecting>,
     /// Quitting was stopped to ask first: changes couldn't be saved, or tasks are running.
     pub quit_prompt: Option<QuitPrompt>,
     /// Keyboard/focus/input state for the prompt above, including its one-frame creation barrier.

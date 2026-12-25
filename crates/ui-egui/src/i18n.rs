@@ -346,9 +346,11 @@ pub const DEVELOP_PRESETS_CONTEXT: &str = "develop presets";
 pub const FILTER_BAR_CONTEXT: &str = "filter bar";
 /// The rename dialog's template presets, where "Presets" alone reads as the develop presets.
 pub const RENAME_DIALOG_CONTEXT: &str = "rename dialog";
+/// The badge on a photo of the import review: "Duplicate" says what the photo is there, and what to do elsewhere.
+pub const IMPORT_BADGE_CONTEXT: &str = "import badge";
 /// Every context a catalog may key an entry by ([`tr_ctx`]); the tests check each entry's message.
 #[cfg(test)]
-const CONTEXTS: [&str; 4] = [BOOL_CONTEXT, DEVELOP_PRESETS_CONTEXT, FILTER_BAR_CONTEXT, RENAME_DIALOG_CONTEXT];
+const CONTEXTS: [&str; 5] = [BOOL_CONTEXT, DEVELOP_PRESETS_CONTEXT, FILTER_BAR_CONTEXT, IMPORT_BADGE_CONTEXT, RENAME_DIALOG_CONTEXT];
 
 /// [`tr`] for a message whose translation depends on where it appears: a catalog entry keyed
 /// `"<context>|<source>"` wins, else the plain message. A language adds the contextual entry only

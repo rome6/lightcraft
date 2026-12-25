@@ -1,0 +1,73 @@
+//! Importing files the library already has the content of (`importDuplicates`), and scanning a folder alone.
+use super::*;
+use serde_json::json;
+
+struct Fixture {
+    dir: std::path::PathBuf,
+    s: Session,
+}
+impl Fixture {
+    /// `a.png`, a copy of it `b.png` and `deep/c.png` in one folder, and a library on disk.
+    fn new() -> Self {
+        let dir = std::env::temp_dir().join(format!("lc-import-dups-{}-{}", std::process::id(), lightcraft_preview::next_tick()));
+        std::fs::create_dir_all(dir.join("in/deep")).unwrap();
+        for (name, v) in [("a.png", 10u8), ("b.png", 10), ("deep/c.png", 90)] {
+            let image = lightcraft_raster::Rgba8 { width: 8, height: 6, data: vec![[v, 81, 19, 255]; 48] };
+            let bytes = lightcraft_codecs::encode_png(&lightcraft_codecs::EncodeImage::rgba8(&image), &Default::default()).unwrap();
+            std::fs::write(dir.join("in").join(name), bytes).unwrap();
+        }
+        let mut s = Session::new().with_fs();
+        s.open_library(dir.join("library"), false).unwrap();
+        Self { dir, s }
+    }
+    fn input(&self) -> String {
+        self.dir.join("in").to_string_lossy().into_owned()
+    }
+    fn import(&mut self, params: serde_json::Value) -> (usize, usize) {
+        let mut p = params;
+        p["paths"] = json!([self.input()]);
+        let r = self.s.execute("library.import", &p).unwrap();
+        (r["imported"].as_array().map_or(0, Vec::len), r["duplicates"].as_array().map_or(0, Vec::len))
+    }
+}
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+/// Files with the same content come in once, unless duplicates are asked for: then each is a photo of its own, whose
+/// identity no other photo shares.
+#[test]
+fn duplicates_are_imported_only_when_asked_for() {
+    let mut f = Fixture::new();
+    assert_eq!(f.import(json!({"mode": "copy"})), (2, 1));
+    assert_eq!(f.import(json!({"mode": "copy"})), (0, 3));
+    assert_eq!(f.import(json!({"mode": "copy", "importDuplicates": true})), (3, 0));
+    let hashes: std::collections::HashSet<_> = f.s.catalog.photos().filter_map(|p| p.content_hash.clone()).collect();
+    assert_eq!((f.s.catalog.photos().count(), hashes.len()), (5, 5));
+}
+
+/// A file the library references where it is never becomes a second photo of the same file.
+#[test]
+fn a_file_already_referenced_is_never_added_twice() {
+    let mut f = Fixture::new();
+    assert_eq!(f.import(json!({"mode": "add", "importDuplicates": true})), (3, 0));
+    assert_eq!(f.import(json!({"mode": "add", "importDuplicates": true})), (0, 3));
+}
+
+/// A shallow scan lists the photos of the folder itself.
+#[test]
+fn a_shallow_scan_stays_out_of_subfolders() {
+    let mut f = Fixture::new();
+    let paths = vec![f.input()];
+    let names = |out: ScanOutput| {
+        let mut names: Vec<String> = out.candidates.into_iter().map(|c| c.name).collect();
+        names.sort();
+        names
+    };
+    let (input, _) = ScanInput::new(&mut f.s, &paths);
+    assert_eq!(names(scan_shallow(input, &paths, &ScanProgress::default())), ["a.png", "b.png"]);
+    let (input, paths) = ScanInput::new(&mut f.s, &paths);
+    assert_eq!(names(scan_with(input, &paths, &ScanProgress::default())), ["a.png", "b.png", "c.png"]);
+}

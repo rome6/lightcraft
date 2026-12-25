@@ -336,5 +336,13 @@
   "Add “{keyword}” to {n} photo{}": "Añadir “{keyword}” a {n} foto{}",
   "Rule {n} of {m}: {what}. Move with the arrow keys": "Regla {n} de {m}: {what}. Mover con las teclas de flecha",
   "Group {n} of {m}: match {mode}, {count} inside. Move with the arrow keys": "Grupo {n} de {m}: coincidir con {mode}, {count} dentro. Mover con las teclas de flecha",
-  ", rating {} of 5": ", valoración: {} de 5"
+  ", rating {} of 5": ", valoración: {} de 5",
+  "and {n} more folders": "y {n} carpetas más",
+  "Reading photo {done} of {total}": "Leyendo foto {done} de {total}",
+  "{at} of {n}": "{at} de {n}",
+  "{n} sources": "{n} orígenes",
+  "{sel} of {n} photos · {size}": "{sel} de {n} fotos · {size}",
+  "“{name}” can be removed now": "Ya puedes retirar «{name}»",
+  "“{name}” could not be ejected: {e}": "No se pudo expulsar «{name}»: {e}",
+  "“{name}” was not ejected: some of its photos were not imported": "No se ha expulsado «{name}»: algunas de sus fotos no se importaron"
 }

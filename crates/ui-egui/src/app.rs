@@ -103,6 +103,7 @@ impl LightcraftApp {
             notices: vec![],
             updates_rt: Default::default(),
             auto_import_retries: Default::default(),
+            ejecting: None,
             quit_prompt: None,
             notice_input: Default::default(),
             smart_rules_refocus: Default::default(),
