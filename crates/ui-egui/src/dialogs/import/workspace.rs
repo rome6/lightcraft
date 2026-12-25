@@ -21,8 +21,10 @@ mod source;
 #[cfg(test)]
 mod tests;
 
-/// The smallest window (points) the screen's three columns fit in; a smaller one gets the compact review.
-const MIN_WINDOW: Vec2 = vec2(1120.0, 560.0);
+/// The smallest window (points) the screen fits in; a smaller one gets the compact review.
+const MIN_WINDOW: Vec2 = vec2(860.0, 560.0);
+/// The narrowest body with room for the sources and the options at once; in a narrower one they share a column.
+const TWO_COLUMNS: f32 = 1090.0;
 
 const TOP_BAR: f32 = 58.0;
 const BOTTOM_BAR: f32 = 36.0;
@@ -177,7 +179,12 @@ pub(crate) fn body(app: &mut LightcraftApp, ui: &mut egui::Ui, d: &mut ImportDia
     let bottom = Rect::from_min_max(pos2(rect.left(), rect.bottom() - BOTTOM_BAR), rect.max);
     let middle = Rect::from_min_max(pos2(rect.left(), top.bottom()), pos2(rect.right(), bottom.top()));
     let panels = !(d.wide && d.loupe);
-    let (sources, options) = if panels { (SOURCES, OPTIONS) } else { (0.0, 0.0) };
+    let narrow = is_narrow(rect);
+    let (sources, options) = match (panels, narrow) {
+        (false, _) => (0.0, 0.0),
+        (true, true) => (OPTIONS, 0.0),
+        (true, false) => (SOURCES, OPTIONS),
+    };
     let left = Rect::from_min_size(middle.min, vec2(sources, middle.height()));
     let right = Rect::from_min_max(pos2(middle.right() - options, middle.top()), middle.max);
     let centre = Rect::from_min_max(pos2(left.right(), middle.top()), pos2(right.left(), middle.bottom()));
@@ -187,19 +194,48 @@ pub(crate) fn body(app: &mut LightcraftApp, ui: &mut egui::Ui, d: &mut ImportDia
         ui.painter().hline(rect.x_range(), y, line);
     }
     if panels {
-        for x in [left.right(), right.left()] {
-            ui.painter().vline(x, middle.y_range(), line);
+        ui.painter().vline(left.right(), middle.y_range(), line);
+        if !narrow {
+            ui.painter().vline(right.left(), middle.y_range(), line);
         }
     }
     if panels {
         part(ui, "import-ws-top", top.shrink2(vec2(0.0, 4.0)), |ui| top_bar(app, ui, d));
-        part(ui, "import-ws-sources", left.shrink2(vec2(0.0, 6.0)), |ui| source::panel(app, ui, d));
+        if narrow {
+            shared_column(app, ui, d, left.shrink2(vec2(0.0, 6.0)));
+        } else {
+            part(ui, "import-ws-sources", left.shrink2(vec2(0.0, 6.0)), |ui| source::panel(app, ui, d));
+        }
     }
     part(ui, "import-ws-centre", centre.shrink2(vec2(GAP, 6.0)), |ui| grid::centre(app, ui, d, &order));
-    if panels {
+    if panels && !narrow {
         part(ui, "import-ws-options", right.shrink2(vec2(0.0, 6.0)), |ui| options::panel(app, ui, d));
     }
     part(ui, "import-ws-bottom", Rect::from_min_max(pos2(bottom.left(), bottom.top() + 6.0), bottom.max), |ui| bottom_bar(app, ui, d));
+}
+
+fn is_narrow(rect: Rect) -> bool {
+    rect.width() < TWO_COLUMNS
+}
+
+/// The sources or the options, one at a time, in a narrow window.
+fn shared_column(app: &mut LightcraftApp, ui: &mut egui::Ui, d: &mut ImportDialog, rect: Rect) {
+    let shown = egui::Id::unique("import-ws-shows-options");
+    // (with no source chosen there is nothing to set options for)
+    let options = !d.sources.is_empty() && ui.ctx().data(|m| m.get_temp::<bool>(shown)).unwrap_or(false);
+    let tabs = Rect::from_min_size(rect.min + vec2(GAP, 0.0), vec2(rect.width() - 2.0 * GAP, 24.0));
+    part(ui, "import-ws-tabs", tabs, |ui| {
+        let items = [("Source", "source"), ("Options", "options")];
+        if let Some(i) = crate::widgets::segmented_joined(ui, "importColumn", &items, Some(usize::from(options)), tabs.width()) {
+            ui.ctx().data_mut(|m| m.insert_temp(shown, i == 1));
+        }
+    });
+    let below = Rect::from_min_max(pos2(rect.left(), tabs.bottom() + 6.0), rect.max);
+    if options {
+        part(ui, "import-ws-options", below, |ui| options::panel(app, ui, d));
+    } else {
+        part(ui, "import-ws-sources", below, |ui| source::panel(app, ui, d));
+    }
 }
 
 /// The sources alone, for a window with no room for the screen: once one is chosen, the compact review shows its photos.
@@ -263,8 +299,12 @@ fn top_bar(app: &mut LightcraftApp, ui: &mut egui::Ui, d: &mut ImportDialog) {
     let rect = ui.max_rect();
     let caption = Tokens::role(ui, TypeRole::Caption);
     let body = Tokens::role(ui, TypeRole::Body);
-    let width = 500.0f32.min(rect.width() - SOURCES - OPTIONS - 2.0 * GAP).max(240.0);
-    let modes = Rect::from_center_size(pos2((rect.left() + SOURCES + rect.right() - OPTIONS) / 2.0, rect.top() + 14.0), vec2(width, 24.0));
+    // over the photos: between the two columns, or beside the shared one
+    let narrow = is_narrow(rect);
+    let (before, after) = if narrow { (OPTIONS, 0.0) } else { (SOURCES, OPTIONS) };
+    let room = rect.width() - before - after - 2.0 * GAP;
+    let width = 500.0f32.min(room).max(240.0);
+    let modes = Rect::from_center_size(pos2((rect.left() + before + rect.right() - after) / 2.0, rect.top() + 14.0), vec2(width, 24.0));
     let items: Vec<(&str, &str)> = Transfer::ALL.iter().map(|(_, label, key)| (*label, *key)).collect();
     let now = Transfer::of(d);
     let can_copy = app.session.library.as_ref().is_some_and(|l| l.on_disk) || app.services.pick_folder.is_some();
@@ -278,7 +318,7 @@ fn top_bar(app: &mut LightcraftApp, ui: &mut egui::Ui, d: &mut ImportDialog) {
     });
     let p = ui.painter();
     let colour = if now == Transfer::Move { t.caution } else { t.text_dim };
-    let says = crate::widgets::one_line(p, tr(now.says()), caption.clone(), colour, rect.width() - SOURCES - OPTIONS - 2.0 * GAP);
+    let says = crate::widgets::one_line(p, tr(now.says()), caption.clone(), colour, room);
     p.galley(pos2(modes.center().x - says.size().x / 2.0, modes.bottom() + 5.0), says, colour);
     let place = |x: f32, right: bool, title: &str, value: &str, max: f32| {
         let align = if right { Align2::RIGHT_TOP } else { Align2::LEFT_TOP };
@@ -293,6 +333,9 @@ fn top_bar(app: &mut LightcraftApp, ui: &mut egui::Ui, d: &mut ImportDialog) {
         many => crate::i18n::tr_format!("{n} sources", n = many.len()),
     };
     place(rect.left() + GAP, false, "From", &from, (modes.left() - rect.left() - 2.0 * GAP).min(SOURCES + 30.0));
+    if narrow {
+        return; // (the options say where to)
+    }
     let to = if d.copy { options::destination_name(app, d) } else { tr("Your library (the files stay in place)").to_owned() };
     place(rect.right() - OPTIONS + GAP, false, "To", &to, OPTIONS - 2.0 * GAP);
 }

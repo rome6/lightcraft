@@ -236,3 +236,16 @@ fn a_small_window_offers_the_sources_and_then_the_compact_review() {
     assert!(!widgets.contains("importChooseFolder"), "{widgets}");
     assert_eq!(s.d().candidates.len(), 4);
 }
+
+/// A half-screen window keeps the screen and its large preview; the sources and the options take turns in one column.
+#[test]
+fn a_narrow_window_keeps_the_large_view_and_switches_its_column() {
+    let mut s = Screen::sized([900.0, 990.0]);
+    s.scan();
+    let has = |s: &mut Screen, id: &str| s.ask("ui.widgets", json!({})).to_string().contains(id);
+    assert!(has(&mut s, "importChooseFolder") && !has(&mut s, "importNames"));
+    s.click("button:importColumn-options");
+    assert!(!has(&mut s, "importChooseFolder") && has(&mut s, "importNames"));
+    s.key("E");
+    assert!(s.d().loupe && has(&mut s, "check:importThis"));
+}
