@@ -1,0 +1,33 @@
+name: Open the Windows app
+on:
+  push:
+    branches: [windows-open]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  open:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: lightcraft-windows, path: app, run-id: 51772161086, github-token: "${{ github.token }}" }
+      - name: Open
+        run: |
+          $d = "$pwd\t"; New-Item -ItemType Directory $d | Out-Null
+          $env:LIGHTCRAFT_CONFIG_DIR = "$d\cfg"
+          $p = Start-Process app\LightCraft-importacion\lightcraft.exe -ArgumentList '--library',"$d\lib",'--no-demo','--no-update-check','--control','47821' -PassThru
+          Start-Sleep 25
+          if ($p.HasExited) { "exited $($p.ExitCode)"; Get-ChildItem -Recurse $d\cfg\logs | Get-Content; exit 1 }
+          $c = [Net.Sockets.TcpClient]::new('127.0.0.1', 47821); $s = $c.GetStream(); $s.ReadTimeout = 60000
+          $r = [IO.StreamReader]::new($s); $w = [IO.StreamWriter]::new($s); $w.AutoFlush = $true
+          $i = 0
+          foreach ($q in @(@('ui.dialog.cancel', @{}), @('ui.dialog.cancel', @{}), @('engine.execute', @{command='app.language.spanish'}), @('engine.execute', @{command='file.addPhotos'; params=@{}}), @('ui.screenshot', @{path="$d\open.png"}))) {
+            $i++; $w.WriteLine((@{id=$i; method=$q[0]; params=$q[1]} | ConvertTo-Json -Compress -Depth 5)); $l = $r.ReadLine(); $l.Substring(0, [Math]::Min(300, $l.Length)); Start-Sleep 3
+          }
+          "alive: $(-not $p.HasExited)"; Stop-Process $p
+          Get-ChildItem -Recurse $d\cfg\logs -File | Get-Content -Tail 30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: open, path: t/*.png }
