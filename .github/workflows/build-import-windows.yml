@@ -1,0 +1,58 @@
+name: Windows build of the import branch
+on:
+  push:
+    branches: [windows-build]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    env:
+      CARGO_TERM_COLOR: never
+      CARGO_INCREMENTAL: "0"
+      LIGHTCRAFT_BUILD_CHANNEL: stable
+      LIGHTCRAFT_REQUIRE_WINRES: "1"
+      CARGO_PROFILE_RELEASE_DEBUG: "0"
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: "-C target-feature=+crt-static"
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v4
+        with:
+          repository: storytold/craft-fonts
+          ref: b076417b5880bd4154bd22f00695b1d28c6bea83
+          path: craft-fonts
+          persist-credentials: false
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          "CRAFT_FONTS_DIR=$env:GITHUB_WORKSPACE\craft-fonts" >> $env:GITHUB_ENV
+          "CRAFT_FONTS_REQUIRED=1" >> $env:GITHUB_ENV
+      - name: Build
+        run: cargo build --release --locked -p lightcraft -p lightcraft-cli --features lightcraft/heif,lightcraft-cli/heif --target x86_64-pc-windows-msvc
+      - name: Package
+        run: |
+          $o = "out\LightCraft-importacion"; New-Item -ItemType Directory -Force $o | Out-Null
+          Copy-Item target\x86_64-pc-windows-msvc\release\lightcraft.exe $o
+          Copy-Item NOTICE $o
+          Copy-Item assets\fonts\OFL-Inter.txt $o
+          . packaging\windows\font-licences.ps1
+          Write-FontLicences "$o\FONT-LICENCES.txt" "assets\fonts\OFL-Inter.txt" $env:CRAFT_FONTS_DIR
+          Get-ChildItem $o; (Get-FileHash $o\lightcraft.exe).Hash
+      - uses: actions/upload-artifact@v4
+        with: { name: lightcraft-windows, path: out }
+      - name: Copy from a pretend card and take pictures
+        run: |
+          $exe = "target\x86_64-pc-windows-msvc\release\lightcraft-cli.exe"
+          powershell -File .github\ci-import\smoke.ps1 -Exe $exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: smoke }
+      - name: Import tests
+        if: always()
+        run: cargo test --locked -p lightcraft-engine -p lightcraft-ui-egui --lib -- import
