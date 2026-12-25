@@ -2609,5 +2609,6 @@
   "Use file date": "Usar la fecha del archivo",
   "Unknown Date folder": "Carpeta «Fecha desconocida»",
   "0000-00 folder": "Carpeta 0000-00",
-  "import badge|Duplicate": "Duplicada"
+  "import badge|Duplicate": "Duplicada",
+  "This folder can't be read completely": "Esta carpeta no se puede leer por completo"
 }

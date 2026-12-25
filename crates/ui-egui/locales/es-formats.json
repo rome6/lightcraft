@@ -344,5 +344,7 @@
   "{sel} of {n} photos · {size}": "{sel} de {n} fotos · {size}",
   "“{name}” can be removed now": "Ya puedes retirar «{name}»",
   "“{name}” could not be ejected: {e}": "No se pudo expulsar «{name}»: {e}",
-  "“{name}” was not ejected: some of its photos were not imported": "No se ha expulsado «{name}»: algunas de sus fotos no se importaron"
+  "“{name}” was not ejected: some of its photos were not imported": "No se ha expulsado «{name}»: algunas de sus fotos no se importaron",
+  "Folder “{}”": "Carpeta «{}»",
+  "{f} folders": "{f} carpetas"
 }
