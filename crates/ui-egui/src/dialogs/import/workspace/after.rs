@@ -18,10 +18,12 @@ pub(in super::super) struct After {
 /// A card being ejected on a worker thread: its name, and how it went.
 pub(crate) type Ejecting = (String, std::sync::mpsc::Receiver<Result<(), String>>);
 
-/// The card or camera the sources are on, if they are on one.
+/// The card or mounted camera the sources are on, if they are on one.
 pub(super) fn card_of(sources: &[String]) -> Option<lightcraft_engine::devices::Device> {
-    let on = |root: &str| sources.iter().any(|s| std::path::Path::new(s).starts_with(root));
-    lightcraft_engine::devices::devices().into_iter().find(|d| on(&d.root))
+    // (never a camera that isn't a disk: there is no volume of its own to eject)
+    lightcraft_engine::devices::devices()
+        .into_iter()
+        .find(|device| sources.iter().any(|s| super::source::on_device(std::path::Path::new(s), device)))
 }
 
 impl After {
