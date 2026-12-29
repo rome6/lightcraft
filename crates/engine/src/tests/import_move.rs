@@ -545,8 +545,8 @@ fn a_staged_camera_file_leaves_the_temp_folder() {
 }
 
 /// CodeRabbit on #1635: a path that only passes through the staging folder (`…/staging/../x`) is
-/// judged by where the file really is: outside staging but inside the destination, it is added
-/// where it is, not moved.
+/// judged by where the file really is: outside staging. (It is inside the destination, so it is moved to its
+/// folder there like any other file, #6471.)
 #[test]
 fn a_path_through_the_staging_folder_is_not_staged() {
     let name = unique("dotdot");
@@ -559,10 +559,11 @@ fn a_path_through_the_staging_folder_is_not_staged() {
     write_png(&outside.join("a.png"), 1);
     let root = staging.parent().unwrap();
     let through = root.join("..").join(&name).join("a.png");
+    assert!(!crate::camera_import::holds_staged(&through));
     let mut s = session();
     let r = import_move(&mut s, &[&through], &std::env::temp_dir(), json!({"organize": "flat", "rename": name}));
-    assert_eq!((len(&r, "moved"), len(&r, "kept")), (0, 1), "{r}");
-    assert!(outside.join("a.png").is_file(), "{r}");
+    assert_eq!((len(&r, "moved"), len(&r, "kept")), (1, 0), "{r}");
+    assert!(crate::camera_import::holds_staged(&staging.join("keep.png")) && staging.join("keep.png").is_file());
 }
 
 /// A staged file is never added in place: the system clears the temp folder. Copy and Move work.

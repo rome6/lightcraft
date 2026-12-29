@@ -21,9 +21,7 @@ pub(crate) type Ejecting = (String, std::sync::mpsc::Receiver<Result<(), String>
 /// The card or mounted camera the sources are on, if they are on one.
 pub(super) fn card_of(sources: &[String]) -> Option<lightcraft_engine::devices::Device> {
     // (never a camera that isn't a disk: there is no volume of its own to eject)
-    lightcraft_engine::devices::devices()
-        .into_iter()
-        .find(|device| sources.iter().any(|s| super::source::on_device(std::path::Path::new(s), device)))
+    lightcraft_engine::devices::devices().into_iter().find(|device| sources.iter().any(|s| super::source::on_device(std::path::Path::new(s), device)))
 }
 
 impl After {
