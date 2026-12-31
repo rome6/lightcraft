@@ -158,12 +158,6 @@ fn row(ui: &mut egui::Ui, row: Row<'_>) -> Clicked {
     if !ui.is_rect_visible(r) {
         return Clicked { name: false, arrow: false };
     }
-    // from the keyboard too, on the focused row: Right opens it and Left closes it, as in a file manager (taken before
-    // the row's list moves the focus with them)
-    let key = if open == Some(true) { egui::Key::ArrowLeft } else { egui::Key::ArrowRight };
-    let by_key = open.is_some()
-        && ui.memory(|m| m.has_focus(egui::Id::unique(("import-source-row", id))))
-        && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, key));
     let out = target(ui, ("import-source-row", id), r, Target::new(name).tooltip(tip).selected(on).list_item());
     crate::widgets::register_response(id, r, &out.response);
     let p = ui.painter();
@@ -176,9 +170,10 @@ fn row(ui: &mut egui::Ui, row: Row<'_>) -> Clicked {
     let arrow = Rect::from_center_size(pos2(x + 8.0, r.center().y), vec2(16.0, ROW));
     let mut toggled = false;
     if let Some(open) = open {
-        let hit = target(ui, ("import-source-arrow", id), arrow, Target::new(tr(if open { "Collapse" } else { "Expand" })).pointer_only());
+        // (a Tab stop of its own: the keyboard opens and closes the folder with it too)
+        let hit = target(ui, ("import-source-arrow", id), arrow, Target::new(tr(if open { "Collapse" } else { "Expand" })));
         crate::widgets::register_response(format!("{id}:arrow"), arrow, &hit.response);
-        toggled = hit.clicked() || by_key;
+        toggled = hit.clicked();
         let chevron = if open { Icon::ChevronDown } else { Icon::ChevronRight };
         crate::icons::paint(ui.painter(), Rect::from_center_size(arrow.center(), vec2(12.0, 12.0)), chevron, t.text_label);
     }

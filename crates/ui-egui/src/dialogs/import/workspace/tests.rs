@@ -601,23 +601,24 @@ fn the_screen_opens_on_a_connected_card() {
     assert_eq!(h.d().sources, [card]);
 }
 
-/// A folder of the tree opens and closes from the keyboard: Right on its focused row opens it, Left closes it.
+/// A folder of the tree opens and closes from the keyboard: its arrow is a Tab stop of its own, and Space on it opens
+/// the folder and closes it again.
 #[test]
 fn a_folder_opens_and_closes_from_the_keyboard() {
     let Some(home) = lightcraft_engine::library::home_folder().map(|h| h.to_string_lossy().into_owned()) else { return };
     let mut s = Screen::new();
-    let row = egui::Id::unique(("import-source-row", format!("importFolder:{home}").as_str()));
+    let arrow = egui::Id::unique(("import-source-arrow", format!("importFolder:{home}").as_str()));
     let open = |s: &Screen| {
         s.h.view
             .ctx
             .data(|m| m.get_temp::<std::collections::BTreeSet<String>>(egui::Id::unique(("importFolder", "open-folders"))))
             .unwrap_or_default()
     };
-    assert!(craft::ui::runtime::focus::request(&s.h.view.ctx, craft::ui::runtime::focus::FocusTarget::Id(row)));
+    assert!(craft::ui::runtime::focus::request(&s.h.view.ctx, craft::ui::runtime::focus::FocusTarget::Id(arrow)));
     assert!(s.h.settle(T));
-    assert_eq!(s.h.view.ctx.memory(|m| m.focused()), Some(row));
-    s.key("ArrowRight");
-    assert!(open(&s).contains(&home), "Right opens it");
-    s.key("ArrowLeft");
-    assert!(!open(&s).contains(&home), "Left closes it");
+    assert_eq!(s.h.view.ctx.memory(|m| m.focused()), Some(arrow));
+    s.key("Space");
+    assert!(open(&s).contains(&home), "Space opens it");
+    s.key("Space");
+    assert!(!open(&s).contains(&home), "and closes it");
 }
