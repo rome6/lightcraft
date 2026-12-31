@@ -1,0 +1,50 @@
+name: Import fixes check
+on:
+  push:
+    branches: [import-fixes-ci]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    env:
+      CARGO_TERM_COLOR: never
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_PROFILE_DEV_STRIP: "true"
+      CARGO_PROFILE_TEST_STRIP: "true"
+      RUST_TEST_THREADS: "2"
+    steps:
+      - name: Room on the disk
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL; df -h /
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v4
+        with:
+          repository: storytold/craft-fonts
+          ref: b076417b5880bd4154bd22f00695b1d28c6bea83
+          path: craft-fonts
+          persist-credentials: false
+      - name: Packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq pkg-config libxkbcommon-dev libwayland-dev libx11-dev libxcb1-dev libxcursor-dev \
+            libxrandr-dev libxi-dev libfontconfig1-dev libfreetype-dev mesa-vulkan-drivers libgl1-mesa-dev libdbus-1-dev
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal -c rustfmt,clippy --no-self-update
+          rustup default stable
+          echo "CRAFT_FONTS_DIR=$GITHUB_WORKSPACE/craft-fonts" >> "$GITHUB_ENV"
+      - name: Format
+        run: cargo fmt --all --check
+      - name: UI import tests
+        if: always()
+        run: cargo test --locked -p lightcraft-ui-egui --lib -- import
+      - name: Engine import tests
+        if: always()
+        run: cargo test --locked -p lightcraft-engine --lib -- import
+      - name: Clippy (UI, not tests)
+        if: always()
+        run: cargo clippy --locked -p lightcraft-ui-egui --lib -- -D warnings

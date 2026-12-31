@@ -24,7 +24,7 @@ pub(super) fn panel(app: &mut LightcraftApp, ui: &mut egui::Ui, d: &mut ImportDi
     let mut chosen: Option<(String, bool)> = None;
     egui::ScrollArea::vertical().id_salt("import-ws-sources").auto_shrink([false, false]).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
-        let devices = lightcraft_engine::devices::devices();
+        let devices = super::devices();
         heading(ui, "Cards and Cameras");
         if devices.is_empty() {
             note(ui, "No card connected");
@@ -57,9 +57,12 @@ pub(super) fn panel(app: &mut LightcraftApp, ui: &mut egui::Ui, d: &mut ImportDi
             let mut deep = d.subfolders != Some(false);
             controls::check(ui, "check:importSubfolders", "Include subfolders", &mut deep);
             if deep != (d.subfolders != Some(false)) {
-                d.subfolders = Some(deep);
+                // (a refused scan leaves the box as the photos listed were read)
+                let before = std::mem::replace(&mut d.subfolders, Some(deep));
                 let sources = d.sources.clone();
-                report(app, ui, |app| super::choose(app, d, sources));
+                if !report(app, ui, |app| super::choose(app, d, sources)) {
+                    d.subfolders = before;
+                }
             }
         });
         ui.add_space(4.0);
@@ -95,10 +98,13 @@ pub(super) fn on_device(path: &std::path::Path, device: &lightcraft_engine::devi
     device.camera.is_none() && path.starts_with(&device.root)
 }
 
-fn report(app: &mut LightcraftApp, ui: &egui::Ui, run: impl FnOnce(&mut LightcraftApp) -> Result<(), String>) {
-    if let Err(e) = run(app) {
-        app.toast_error(ui.ctx(), e);
+/// Run `run`, saying why it was refused when it was; `false` then.
+fn report(app: &mut LightcraftApp, ui: &egui::Ui, run: impl FnOnce(&mut LightcraftApp) -> Result<(), String>) -> bool {
+    let r = run(app);
+    if let Err(e) = &r {
+        app.toast_error(ui.ctx(), e.clone());
     }
+    r.is_ok()
 }
 
 /// Whether the click adds to the chosen folders instead of replacing them.
@@ -166,7 +172,9 @@ fn row(ui: &mut egui::Ui, row: Row<'_>) -> Clicked {
     if let Some(open) = open {
         let hit = target(ui, ("import-source-arrow", id), arrow, Target::new(tr(if open { "Collapse" } else { "Expand" })).pointer_only());
         crate::widgets::register_response(format!("{id}:arrow"), arrow, &hit.response);
-        toggled = hit.clicked();
+        // from the keyboard too, on the focused row: Right opens it and Left closes it, as in a file manager
+        let key = if open { egui::Key::ArrowLeft } else { egui::Key::ArrowRight };
+        toggled = hit.clicked() || (out.response.has_focus() && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, key)));
         let chevron = if open { Icon::ChevronDown } else { Icon::ChevronRight };
         crate::icons::paint(ui.painter(), Rect::from_center_size(arrow.center(), vec2(12.0, 12.0)), chevron, t.text_label);
     }
